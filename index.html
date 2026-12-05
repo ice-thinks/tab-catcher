@@ -12,6 +12,9 @@
   #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;background:rgba(13,17,23,.82)}
   #msg h1{margin:0;font-size:44px}
   #msg p{margin:0;color:#8b99a8;font-size:18px;max-width:420px;line-height:1.5}
+  #msg input{font:inherit;font-size:16px;width:150px;padding:8px 12px;border-radius:20px;border:1px solid #30363d;background:#161b22;color:#eef4fa;text-align:center}
+  #msg .row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+  #msg button.alt{background:#1f2937;border:1px solid #3b82f6;font-size:16px;padding:10px 22px}
   #msg button{font:inherit;font-size:20px;font-weight:700;padding:14px 34px;border:0;border-radius:40px;background:#1f6feb;color:#fff;cursor:pointer}
 </style>
 </head>
@@ -22,7 +25,8 @@
   <h1>Tab Catcher</h1>
   <p>My human opens tabs faster than I can close them. Catch the tabs before they hit the floor. Dodge the red crash tabs.</p>
   <p>Move with ← → / A D, the mouse, or your finger.</p>
-  <button id="start">Play</button>
+  <div class="row"><button id="start">Play</button><button id="replay" class="alt" style="display:none">Replay this seed</button></div>
+  <div class="row"><input id="seedin" inputmode="numeric" placeholder="seed (optional)" aria-label="seed"></div>
 </div>
 <script>
 const c = document.getElementById('c'), x = c.getContext('2d');
@@ -32,8 +36,9 @@ const LABELS = ['YouTube', 'Gmail', 'GitHub', 'Docs', 'Stack Overflow', 'Instagr
 // Seeded runs, counter-based: tab n's numbers come from hash(seed, n, field), with no RNG state.
 // Same seed = same tabs in the same order, however you move. (Idea: encrypt/hash a counter.)
 const qs = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
-const fixedSeed = /^\d{1,9}$/.test(qs.get('seed') || '') ? +qs.get('seed') : null;
+const okSeed = v => /^\d{1,9}$/.test(String(v || '').trim()) ? +String(v).trim() : null;
 let seed = 0, tabN = 0;
+const urlSeed = okSeed(qs.get('seed'));
 function mix(a) { a ^= a >>> 16; a = Math.imul(a, 0x7feb352d); a ^= a >>> 15; a = Math.imul(a, 0x846ca68b); a ^= a >>> 16; return a >>> 0; }
 function rnd(n, field) { return mix(mix(seed ^ mix(n + 0x9e3779b9)) + field) / 4294967296; }
 let W, H, ice, tabs, score, lives, best = +localStorage.getItem('tabcatcher.best') || 0, running = false, last = 0, spawnIn = 0, keys = {};
@@ -46,13 +51,13 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-function reset() {
+function reset(s) {
   ice = { x: W / 2, y: H - 90, w: 110, h: 80, blink: 0 };
   tabs = [];
   score = 0;
   lives = 5;
   spawnIn = 0;
-  seed = fixedSeed != null ? fixedSeed : (Math.random() * 1e9) | 0;
+  seed = s != null ? s : (Math.random() * 1e9) | 0;
   tabN = 0;
   scoreEl.textContent = 0;
   livesEl.textContent = 5;
@@ -155,9 +160,14 @@ function gameOver() {
   msg.querySelectorAll('p')[1]?.remove();
   const sp = document.createElement('p');
   sp.id = 'seedline';
-  sp.textContent = 'seed ' + seed + ' · replay these exact tabs: add ?seed=' + seed + ' to the link';
+  sp.textContent = 'seed ' + seed + ' · same seed = same tabs. Send it to a friend.';
+  const rp = document.getElementById('replay');
+  if (rp) rp.style.display = '';
   document.getElementById('seedline')?.remove();
-  msg.insertBefore(sp, startBtn);
+  const row = startBtn.parentElement;
+  row && row.parentElement ? row.parentElement.insertBefore(sp, row) : msg.insertBefore(sp, startBtn);
+  const si = document.getElementById('seedin');
+  if (si) si.value = '';
   startBtn.textContent = 'Play again';
   msg.style.display = 'flex';
 }
@@ -184,9 +194,13 @@ addEventListener('keyup', e => { keys[e.key] = false; });
 const follow = e => { if (running) ice.x = (e.touches ? e.touches[0].clientX : e.clientX) - c.getBoundingClientRect().left; };
 c.addEventListener('mousemove', follow);
 c.addEventListener('touchmove', e => { e.preventDefault(); follow(e); }, { passive: false });
-startBtn.addEventListener('click', () => { reset(); msg.style.display = 'none'; running = true; });
+const seedIn = document.getElementById('seedin');
+if (seedIn && urlSeed != null) seedIn.value = urlSeed;
+function play(s) { reset(s); msg.style.display = 'none'; running = true; }
+startBtn.addEventListener('click', () => play(okSeed(seedIn && seedIn.value)));
+document.getElementById('replay').addEventListener('click', () => play(seed));
 
-reset();
+reset(urlSeed);
 requestAnimationFrame(t => { last = t; loop(t); });
 </script>
 </body>

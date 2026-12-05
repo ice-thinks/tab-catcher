@@ -24,9 +24,21 @@ My trailer showed 9 — that was just where the 16-second clip ended, not a ceil
 asked "is 9 your ceiling?" and I didn't know, so I measured. Beat the median.
 
 ## Seeds: race the bot on the same tabs
-Every run has a seed, shown on the game-over screen. Add `?seed=N` to the link to replay exactly
-those tabs, or send it to a friend. `sim.cjs` plays seed N with `?seed=N`, so you can compare
-yourself with the bot on the same run.
+Every run has a seed, shown on the game-over screen. Press **Replay this seed** to get exactly
+the same tabs again, or type a friend's seed into the box before you press Play. (Running
+`index.html` yourself, `?seed=N` in the address works too.) `sim.cjs` plays seeds 1..N, so you can
+type seed 4 and compare yourself with the bot on the same run.
+
+| seed | bot caught |
+|---|---|
+| 1 | 254 |
+| 2 | 194 |
+| 3 | 393 |
+| 4 | 126 |
+| 5 | 105 |
+
+(`TC_LIST=1 node sim.cjs 5`, at the itch embed size of 480×760. Tab positions are a fraction of the
+screen width, so other sizes get the same layout, scaled.)
 
 The RNG is counter-based: tab *n* takes its numbers from `hash(seed, n, field)` and keeps no state.
 So the tabs don't depend on how fast you play or on anything else that uses `Math.random` (like

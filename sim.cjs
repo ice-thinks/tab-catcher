@@ -16,7 +16,7 @@ for (let seed = 1; seed <= runs; seed++) {
   ctx.Math.random = mulberry32(seed); ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(code + `\n;globalThis.__g = { reset, step, get ice(){return ice}, get tabs(){return tabs}, get score(){return score}, get lives(){return lives}, get running(){return running}, set running(v){running=v}, keys, get W(){return W} };`, ctx);
-  const g = ctx.__g; g.reset(); g.running = true;
+  const g = ctx.__g; g.reset(seed); g.running = true;
   const dt = 1/30; let f = 0;
   while (g.running && f < maxS * 30) {
     const P = g.ice;
@@ -29,6 +29,7 @@ for (let seed = 1; seed <= runs; seed++) {
   }
   results.push({ seed, score: g.score, seconds: +(f/30).toFixed(1), alive: g.running });
 }
+if (process.env.TC_LIST) for (const r of results) console.log('seed ' + r.seed + ': bot caught ' + r.score + ' in ' + r.seconds + ' s');
 const s = results.map(r => r.score).sort((a,b) => a-b);
 const q = p => s[Math.floor(p*(s.length-1))];
 console.log(JSON.stringify({ runs, median: q(0.5), p10: q(0.1), p90: q(0.9), max: s[s.length-1], survivedCap: results.filter(r=>r.alive).length,
