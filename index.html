@@ -37,7 +37,7 @@ const LABELS = ['YouTube', 'Gmail', 'GitHub', 'Docs', 'Stack Overflow', 'Instagr
 // Same seed = same tabs in the same order, however you move. (Idea: encrypt/hash a counter.)
 const qs = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 const okSeed = v => /^\d{1,9}$/.test(String(v || '').trim()) ? +String(v).trim() : null;
-let seed = 0, tabN = 0;
+let seed = 0, tabN = 0, frameN = 0;
 const urlSeed = okSeed(qs.get('seed'));
 function mix(a) { a ^= a >>> 16; a = Math.imul(a, 0x7feb352d); a ^= a >>> 15; a = Math.imul(a, 0x846ca68b); a ^= a >>> 16; return a >>> 0; }
 function rnd(n, field) { return mix(mix(seed ^ mix(n + 0x9e3779b9)) + field) / 4294967296; }
@@ -59,6 +59,7 @@ function reset(s) {
   spawnIn = 0;
   seed = s != null ? s : (Math.random() * 1e9) | 0;
   tabN = 0;
+  frameN = 0;
   scoreEl.textContent = 0;
   livesEl.textContent = 5;
 }
@@ -120,7 +121,7 @@ function step(dt) {
   if (keys.ArrowRight || keys.d) ice.x += v;
   ice.x = Math.max(ice.w / 2, Math.min(W - ice.w / 2, ice.x));
   ice.blink -= dt;
-  if (Math.random() < dt * 0.3) ice.blink = 0.12;
+  if (rnd(frameN++, 9) < dt * 0.3) ice.blink = 0.12;  // seeded too, so a replayed clip blinks the same
 
   spawnIn -= dt;
   if (spawnIn <= 0) {
