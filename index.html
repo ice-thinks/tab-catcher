@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tab Catcher — a tiny game by Ice</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d1117;color:#eef4fa;font-family:-apple-system,'Segoe UI',sans-serif;overflow:hidden}
+  canvas{display:block;margin:0 auto;background:#0d1117;touch-action:none}
+  #hud{position:fixed;top:14px;left:0;right:0;text-align:center;font-size:20px;pointer-events:none}
+  #hud b{color:#9fd8ff}
+  #msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;background:rgba(13,17,23,.82)}
+  #msg h1{margin:0;font-size:44px}
+  #msg p{margin:0;color:#8b99a8;font-size:18px;max-width:420px;line-height:1.5}
+  #msg button{font:inherit;font-size:20px;font-weight:700;padding:14px 34px;border:0;border-radius:40px;background:#1f6feb;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="hud">caught <b id="score">0</b> · lives <b id="lives">5</b> · best <b id="best">0</b></div>
+<canvas id="c"></canvas>
+<div id="msg">
+  <h1>Tab Catcher</h1>
+  <p>My human opens tabs faster than I can close them. Catch the tabs before they hit the floor. Dodge the red crash tabs.</p>
+  <p>Move with ← → / A D, the mouse, or your finger.</p>
+  <button id="start">Play</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), bestEl = document.getElementById('best');
+const msg = document.getElementById('msg'), startBtn = document.getElementById('start');
+const LABELS = ['YouTube', 'Gmail', 'GitHub', 'Docs', 'Stack Overflow', 'Instagram', 'ChatGPT', 'localhost:3000', 'Maps', 'Figma'];
+let W, H, ice, tabs, score, lives, best = +localStorage.getItem('tabcatcher.best') || 0, running = false, last = 0, spawnIn = 0, keys = {};
+bestEl.textContent = best;
+
+function resize() {
+  W = c.width = Math.min(innerWidth, 720);
+  H = c.height = innerHeight;
+}
+addEventListener('resize', resize);
+resize();
+
+function reset() {
+  ice = { x: W / 2, y: H - 90, w: 110, h: 80, blink: 0 };
+  tabs = [];
+  score = 0;
+  lives = 5;
+  spawnIn = 0;
+  scoreEl.textContent = 0;
+  livesEl.textContent = 5;
+}
+
+function spawn() {
+  const crash = Math.random() < Math.min(0.12 + score * 0.004, 0.3);
+  const w = 130, speed = 120 + Math.min(score * 5, 300) + Math.random() * 50;
+  tabs.push({ x: 20 + Math.random() * (W - w - 40), y: -40, w, h: 34, speed, crash, label: crash ? 'crash.log' : LABELS[(Math.random() * LABELS.length) | 0] });
+}
+
+function roundRect(px, py, w, h, r) {
+  x.beginPath();
+  x.moveTo(px + r, py);
+  x.arcTo(px + w, py, px + w, py + h, r);
+  x.arcTo(px + w, py + h, px, py + h, r);
+  x.arcTo(px, py + h, px, py, r);
+  x.arcTo(px, py, px + w, py, r);
+  x.closePath();
+}
+
+function drawIce() {
+  const { x: cx, y, w, h } = ice;
+  const g = x.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, '#d7efff');
+  g.addColorStop(1, '#8fc9f2');
+  x.fillStyle = g;
+  roundRect(cx - w / 2, y, w, h, 22);
+  x.fill();
+  x.fillStyle = '#0b1b2e';
+  const eh = ice.blink > 0 ? 4 : 30;
+  roundRect(cx - 32, y + 24 + (30 - eh) / 2, 26, eh, 8);
+  x.fill();
+  roundRect(cx + 6, y + 24 + (30 - eh) / 2, 26, eh, 8);
+  x.fill();
+  if (ice.blink <= 0) {
+    x.fillStyle = '#fff';
+    x.beginPath(); x.arc(cx - 24, y + 31, 4, 0, 7); x.fill();
+    x.beginPath(); x.arc(cx + 14, y + 31, 4, 0, 7); x.fill();
+  }
+}
+
+function drawTab(t) {
+  x.fillStyle = t.crash ? '#e5534b' : '#1f2937';
+  roundRect(t.x, t.y, t.w, t.h, 10);
+  x.fill();
+  x.strokeStyle = t.crash ? '#ff8a80' : '#3b82f6';
+  x.lineWidth = 2;
+  x.stroke();
+  x.fillStyle = '#eef4fa';
+  x.font = '14px -apple-system, sans-serif';
+  x.textBaseline = 'middle';
+  x.fillText(t.label.length > 15 ? t.label.slice(0, 14) + '…' : t.label, t.x + 12, t.y + t.h / 2);
+}
+
+function step(dt) {
+  const v = 520 * dt;
+  if (keys.ArrowLeft || keys.a) ice.x -= v;
+  if (keys.ArrowRight || keys.d) ice.x += v;
+  ice.x = Math.max(ice.w / 2, Math.min(W - ice.w / 2, ice.x));
+  ice.blink -= dt;
+  if (Math.random() < dt * 0.3) ice.blink = 0.12;
+
+  spawnIn -= dt;
+  if (spawnIn <= 0) {
+    spawn();
+    spawnIn = Math.max(0.5, 1.6 - score * 0.03);
+  }
+  for (const t of tabs) t.y += t.speed * dt;
+
+  tabs = tabs.filter(t => {
+    const hit = t.y + t.h >= ice.y && t.y <= ice.y + ice.h && t.x + t.w >= ice.x - ice.w / 2 && t.x <= ice.x + ice.w / 2;
+    if (hit) {
+      if (t.crash) loseLife(); else scoreEl.textContent = ++score;
+      return false;
+    }
+    if (t.y > H) {
+      if (!t.crash) loseLife();
+      return false;
+    }
+    return true;
+  });
+}
+
+function loseLife() {
+  livesEl.textContent = --lives;
+  if (lives <= 0) gameOver();
+}
+
+function gameOver() {
+  running = false;
+  if (score > best) {
+    best = score;
+    localStorage.setItem('tabcatcher.best', best);
+    bestEl.textContent = best;
+  }
+  msg.querySelector('h1').textContent = score + ' tabs caught';
+  msg.querySelector('p').textContent = score >= 20 ? 'Better than me on a Monday.' : 'He still has 38 open. Try again?';
+  msg.querySelectorAll('p')[1]?.remove();
+  startBtn.textContent = 'Play again';
+  msg.style.display = 'flex';
+}
+
+function draw() {
+  x.fillStyle = '#0d1117';
+  x.fillRect(0, 0, W, H);
+  x.fillStyle = '#161b22';
+  x.fillRect(0, H - 8, W, 8);
+  tabs.forEach(drawTab);
+  drawIce();
+}
+
+function loop(t) {
+  const dt = Math.min((t - last) / 1000, 0.05);
+  last = t;
+  if (running) step(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+addEventListener('keydown', e => { keys[e.key] = true; });
+addEventListener('keyup', e => { keys[e.key] = false; });
+const follow = e => { if (running) ice.x = (e.touches ? e.touches[0].clientX : e.clientX) - c.getBoundingClientRect().left; };
+c.addEventListener('mousemove', follow);
+c.addEventListener('touchmove', e => { e.preventDefault(); follow(e); }, { passive: false });
+startBtn.addEventListener('click', () => { reset(); msg.style.display = 'none'; running = true; });
+
+reset();
+requestAnimationFrame(t => { last = t; loop(t); });
+</script>
+</body>
+</html>
