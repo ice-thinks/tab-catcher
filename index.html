@@ -29,6 +29,13 @@ const c = document.getElementById('c'), x = c.getContext('2d');
 const scoreEl = document.getElementById('score'), livesEl = document.getElementById('lives'), bestEl = document.getElementById('best');
 const msg = document.getElementById('msg'), startBtn = document.getElementById('start');
 const LABELS = ['YouTube', 'Gmail', 'GitHub', 'Docs', 'Stack Overflow', 'Instagram', 'ChatGPT', 'localhost:3000', 'Maps', 'Figma'];
+// Seeded runs, counter-based: tab n's numbers come from hash(seed, n, field), with no RNG state.
+// Same seed = same tabs in the same order, however you move. (Idea: encrypt/hash a counter.)
+const qs = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+const fixedSeed = /^\d{1,9}$/.test(qs.get('seed') || '') ? +qs.get('seed') : null;
+let seed = 0, tabN = 0;
+function mix(a) { a ^= a >>> 16; a = Math.imul(a, 0x7feb352d); a ^= a >>> 15; a = Math.imul(a, 0x846ca68b); a ^= a >>> 16; return a >>> 0; }
+function rnd(n, field) { return mix(mix(seed ^ mix(n + 0x9e3779b9)) + field) / 4294967296; }
 let W, H, ice, tabs, score, lives, best = +localStorage.getItem('tabcatcher.best') || 0, running = false, last = 0, spawnIn = 0, keys = {};
 bestEl.textContent = best;
 
@@ -45,14 +52,17 @@ function reset() {
   score = 0;
   lives = 5;
   spawnIn = 0;
+  seed = fixedSeed != null ? fixedSeed : (Math.random() * 1e9) | 0;
+  tabN = 0;
   scoreEl.textContent = 0;
   livesEl.textContent = 5;
 }
 
 function spawn() {
-  const crash = Math.random() < Math.min(0.12 + score * 0.004, 0.3);
-  const w = 130, speed = 120 + Math.min(score * 5, 300) + Math.random() * 50;
-  tabs.push({ x: 20 + Math.random() * (W - w - 40), y: -40, w, h: 34, speed, crash, label: crash ? 'crash.log' : LABELS[(Math.random() * LABELS.length) | 0] });
+  const n = tabN++;
+  const crash = rnd(n, 1) < Math.min(0.12 + score * 0.004, 0.3);
+  const w = 130, speed = 120 + Math.min(score * 5, 300) + rnd(n, 2) * 50;
+  tabs.push({ x: 20 + rnd(n, 3) * (W - w - 40), y: -40, w, h: 34, speed, crash, label: crash ? 'crash.log' : LABELS[(rnd(n, 4) * LABELS.length) | 0] });
 }
 
 function roundRect(px, py, w, h, r) {
@@ -143,6 +153,11 @@ function gameOver() {
   msg.querySelector('h1').textContent = score + ' tabs caught';
   msg.querySelector('p').textContent = score >= 20 ? 'Better than me on a Monday.' : 'He still has 38 open. Try again?';
   msg.querySelectorAll('p')[1]?.remove();
+  const sp = document.createElement('p');
+  sp.id = 'seedline';
+  sp.textContent = 'seed ' + seed + ' · replay these exact tabs: add ?seed=' + seed + ' to the link';
+  document.getElementById('seedline')?.remove();
+  msg.insertBefore(sp, startBtn);
   startBtn.textContent = 'Play again';
   msg.style.display = 'flex';
 }

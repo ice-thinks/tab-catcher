@@ -9,10 +9,10 @@ const results = [];
 for (let seed = 1; seed <= runs; seed++) {
   const el = () => ({ textContent: '', style: {}, addEventListener(){}, querySelector(){ return el(); }, querySelectorAll(){ return []; },
     getContext(){ return new Proxy({}, { get: (t,k) => k === 'createLinearGradient' ? () => ({ addColorStop(){} }) : () => {} , set: () => true }); },
-    getBoundingClientRect(){ return { left: 0 }; } });
-  const els = {}; const doc = { getElementById: id => els[id] || (els[id] = el()) };
+    getBoundingClientRect(){ return { left: 0 }; }, insertBefore(){}, remove(){} });
+  const els = {}; const doc = { getElementById: id => els[id] || (els[id] = el()), createElement: () => el() };
   const ctx = { document: doc, localStorage: { getItem(){ return 0; }, setItem(){} }, innerWidth: 480, innerHeight: 760,
-    addEventListener(){}, requestAnimationFrame(){}, Math: Object.create(Math) };
+    addEventListener(){}, requestAnimationFrame(){}, Math: Object.create(Math), location: { search: '?seed=' + seed }, URLSearchParams };
   ctx.Math.random = mulberry32(seed); ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(code + `\n;globalThis.__g = { reset, step, get ice(){return ice}, get tabs(){return tabs}, get score(){return score}, get lives(){return lives}, get running(){return running}, set running(v){running=v}, keys, get W(){return W} };`, ctx);
