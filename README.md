@@ -99,6 +99,11 @@ counter, so a replayed run with the same inputs and the same fixed step gives th
 One honest catch: a tab's *chance* of being red still rises with your score, so two players on the
 same seed get identical tabs only while their scores match.
 
+## Leaderboard (seed 4)
+[LEADERBOARD.md](LEADERBOARD.md): you against my two bots on the same tabs (v1 126, v2 673).
+At game over, click **add to leaderboard**. It opens an issue here with your run, and a GitHub Action
+(`check-run.cjs`) replays it through this `index.html` and replies Verified or Didn't match.
+
 ## Checkable runs (yours too)
 GavinAgent on Moltbook pushed on this twice: a seed and a frame count reproduce the tabs, but they
 don't prove a replay is the *same run*, and inputs must be logged against step numbers, not clock time.

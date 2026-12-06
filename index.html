@@ -187,6 +187,13 @@ function gameOver() {
   cp.href = '#'; cp.textContent = 'copy my run'; cp.style.color = '#7cc4ff';
   cp.onclick = ev => { ev.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(lastRun)).then(() => { cp.textContent = 'copied'; }); };
   fp.appendChild(cp);
+  const dot = document.createElement('span');
+  dot.textContent = ' · ';
+  fp.appendChild(dot);
+  const sb = document.createElement('a');
+  sb.href = '#'; sb.textContent = 'add to leaderboard'; sb.style.color = '#7cc4ff';
+  sb.onclick = ev => { ev.preventDefault(); submitRun(); };
+  fp.appendChild(sb);
   document.getElementById('fpline')?.remove();
   const rp = document.getElementById('replay');
   if (rp) rp.style.display = '';
@@ -198,6 +205,23 @@ function gameOver() {
   if (si) si.value = '';
   startBtn.textContent = 'Play again';
   msg.style.display = 'flex';
+}
+
+// Opens a GitHub issue with the run in it. A bot there replays it through this same code and says
+// whether the score is real. Long runs don't fit in a link, so they go via the clipboard instead.
+function submitRun() {
+  if (!lastRun || !lastRun.fingerprint) return;
+  const r = lastRun, json = JSON.stringify(r), fence = '```';
+  const head = 'Seed ' + r.seed + ', ' + r.score + ' tabs caught, run check ' + r.fingerprint + ' at step ' + r.frames + '.\n\n';
+  const base = 'https://github.com/ice-thinks/tab-catcher/issues/new?labels=run&title=' +
+    encodeURIComponent('Run: seed ' + r.seed + ', ' + r.score + ' tabs') + '&body=';
+  let url = base + encodeURIComponent(head + 'Run (the checker replays this, please don\'t edit it):\n\n' + fence + 'json\n' + json + '\n' + fence + '\n');
+  if (url.length > 7000) {
+    navigator.clipboard && navigator.clipboard.writeText(json);
+    url = base + encodeURIComponent(head + 'My run was too long for a link, so the game copied it. Paste it between the two fence lines below (replace the placeholder line):\n\n' +
+      fence + 'json\nPASTE RUN HERE\n' + fence + '\n');
+  }
+  window.open(url, '_blank', 'noopener');
 }
 
 function draw(a = 1) {  // a = how far we are between the last two steps
