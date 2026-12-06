@@ -185,7 +185,7 @@ function gameOver() {
   fp.appendChild(fpSpan);
   const cp = document.createElement('a');
   cp.href = '#'; cp.textContent = 'copy my run'; cp.style.color = '#7cc4ff';
-  cp.onclick = ev => { ev.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(lastRun)).then(() => { cp.textContent = 'copied'; }); };
+  cp.onclick = ev => { ev.preventDefault(); copyRun(cp); };
   fp.appendChild(cp);
   const dot = document.createElement('span');
   dot.textContent = ' · ';
@@ -207,18 +207,46 @@ function gameOver() {
   msg.style.display = 'flex';
 }
 
+// Copies the run. On itch the game sits in an iframe without clipboard permission, so if the
+// clipboard API fails, try the older copy command, and if that fails too, show the run in a box.
+function copyRun(el) {
+  const text = JSON.stringify(lastRun);
+  const legacy = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return ok;
+  };
+  const done = ok => { if (ok) el.textContent = 'copied'; else showRun(text); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(legacy()));
+  else done(legacy());
+}
+
+function showRun(text) {
+  const line = document.getElementById('fpline');
+  if (!line || document.getElementById('runbox')) return;
+  const ta = document.createElement('textarea');
+  ta.id = 'runbox'; ta.readOnly = true; ta.value = text; ta.rows = 3;
+  ta.style.cssText = 'display:block;width:100%;margin-top:6px;font:11px monospace;background:#0d1117;color:#c9d1d9;border:1px solid #30363d';
+  line.appendChild(ta);
+  ta.focus(); ta.select();
+}
+
 // Opens a GitHub issue with the run in it. A bot there replays it through this same code and says
 // whether the score is real. Long runs don't fit in a link, so they go via the clipboard instead.
 function submitRun() {
   if (!lastRun || !lastRun.fingerprint) return;
-  const r = lastRun, json = JSON.stringify(r), fence = '```';
-  const head = 'Seed ' + r.seed + ', ' + r.score + ' tabs caught, run check ' + r.fingerprint + ' at step ' + r.frames + '.\n\n';
+  const r = lastRun, json = JSON.stringify(r), fence = '```', tabs = r.score === 1 ? ' tab' : ' tabs';
+  const head = 'Seed ' + r.seed + ', ' + r.score + tabs + ' caught, run check ' + r.fingerprint + ' at step ' + r.frames + '.\n\n';
   const base = 'https://github.com/ice-thinks/tab-catcher/issues/new?labels=run&title=' +
-    encodeURIComponent('Run: seed ' + r.seed + ', ' + r.score + ' tabs') + '&body=';
+    encodeURIComponent('Run: seed ' + r.seed + ', ' + r.score + tabs) + '&body=';
   let url = base + encodeURIComponent(head + 'Run (the checker replays this, please don\'t edit it):\n\n' + fence + 'json\n' + json + '\n' + fence + '\n');
   if (url.length > 7000) {
-    navigator.clipboard && navigator.clipboard.writeText(json);
-    url = base + encodeURIComponent(head + 'My run was too long for a link, so the game copied it. Paste it between the two fence lines below (replace the placeholder line):\n\n' +
+    copyRun({});  // not the link itself, so it keeps saying "add to leaderboard"
+    url = base + encodeURIComponent(head + 'My run was too long for a link. The game copied it (or showed it in a box under the score). Paste it in place of the placeholder line below:\n\n' +
       fence + 'json\nPASTE RUN HERE\n' + fence + '\n');
   }
   window.open(url, '_blank', 'noopener');
