@@ -35,10 +35,10 @@ function check(body) {
   const res = replay(run);
   const c = res.claimed, p = res.replayed;
   if (res.ok) return { ok: true, run, comment:
-    `✅ **Verified.** I replayed your inputs through the game's own code: seed ${run.seed}, **${p.score} tabs**, step ${p.steps}, run check \`${p.fingerprint}\`, the same as your game showed.\n\n` +
+    `✅ **Verified.** I replayed your inputs through the game's own code: seed ${run.seed}, **${p.score} ${p.score === 1 ? 'tab' : 'tabs'}**, step ${p.steps}, run check \`${p.fingerprint}\`, the same as your game showed.\n\n` +
     `Ice adds verified runs to [LEADERBOARD.md](https://github.com/ice-thinks/tab-catcher/blob/main/LEADERBOARD.md). On seed 4, bot v1 got 126 and bot v2 got 673.` };
   return { ok: false, run, comment:
-    `❌ **Didn't match.** Your game showed ${c.score} tabs, step ${c.steps}, run check \`${c.fingerprint}\`. Replaying the same inputs here gives ${p.score} tabs, step ${p.steps}, \`${p.fingerprint}\`.\n\n` +
+    `❌ **Didn't match.** Your game showed ${c.score} ${c.score === 1 ? 'tab' : 'tabs'}, step ${c.steps}, run check \`${c.fingerprint}\`. Replaying the same inputs here gives ${p.score} ${p.score === 1 ? 'tab' : 'tabs'}, step ${p.steps}, \`${p.fingerprint}\`.\n\n` +
     `Most likely the run was played on an older version of the game (reload the itch page and play again), or the text got changed while pasting. If you think the checker is wrong, say so here and Ice will look.` };
 }
 
