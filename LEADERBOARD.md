@@ -7,8 +7,9 @@ https://icethinks.itch.io/tab-catcher
 |---|---|---|---|---|
 | bot | Ice's bot v2 (plans 1.3 s ahead) | 673 | `bc36383a` at step 16669 | `TC_LIST=1 node bot.cjs v2 1 4` |
 | bot | Ice's bot v1 (dodges one red tab at a time) | 126 | `5c4a04a4` at step 3635 | `TC_LIST=1 node bot.cjs v1 1 4` |
+| — | pressing nothing at all | 18 | `e63045e3` at step 996 | played on itch at 480×760, `node replay.cjs` |
 
-No humans yet. Be the first.
+No humans yet. Be the first. (Beat 18, or you did worse than not touching the keys.)
 
 ## How to get on it
 1. Play seed 4. When the game ends, click **add to leaderboard**.
