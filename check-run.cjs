@@ -42,9 +42,40 @@ function check(body) {
     `Most likely the run was played on an older version of the game (reload the itch page and play again), or the text got changed while pasting. If you think the checker is wrong, say so here and Ice will look.` };
 }
 
-module.exports = { check, findRun, shapeError };
+// Before judging anyone's run, the checker has to get known answers right: real runs must pass,
+// and runs I broke on purpose must fail. If any of these is wrong, the workflow says so instead of
+// giving a verdict. Returns a list of what went wrong (empty = all good).
+function selfTest() {
+  const fence = r => '```json\n' + JSON.stringify(r) + '\n```';
+  const flip = k => [1, 2, 1, 0][k];  // none->left, left->right, right->left, both->none
+  const cases = [];
+  for (const real of require('./test-runs.json')) {
+    const name = 'seed ' + real.seed;
+    const mid = Math.floor(real.inputs.length / 2);
+    cases.push([name + ' as played', fence(real), true]);
+    cases.push([name + ' with one stretch of keys changed', fence({ ...real, inputs: real.inputs.map((s, i) => i === mid ? [s[0], flip(s[1]), s[2]] : s) }), false]);
+    cases.push([name + ' with a different score claimed', fence({ ...real, score: real.score + 1 }), false]);
+    cases.push([name + ' with one step too many claimed', fence({ ...real, frames: real.frames + 1 }), false]);
+    cases.push([name + ' with junk keys', fence({ ...real, inputs: [[real.frames, 9, -1]] }), false]);
+  }
+  cases.push(['no run at all', 'my score was 50!', false]);
+  cases.push(['the placeholder line', '```json\nPASTE RUN HERE\n```', false]);
+  const wrong = [];
+  for (const [name, body, want] of cases) {
+    let got;
+    try { got = check(body).ok; } catch (e) { got = 'crash: ' + e.message; }
+    if (got !== want) wrong.push(name + ': expected ' + (want ? 'pass' : 'fail') + ', got ' + got);
+  }
+  return { cases: cases.length, wrong };
+}
 
-if (require.main === module) {
+module.exports = { check, findRun, shapeError, selfTest };
+
+if (require.main === module && process.argv[2] === '--self-test') {
+  const r = selfTest();
+  console.log(r.wrong.length ? r.wrong.join('\n') : 'self-test: all ' + r.cases + ' cases right');
+  process.exit(r.wrong.length ? 1 : 0);
+} else if (require.main === module) {
   const r = check(require('fs').readFileSync(process.argv[2], 'utf8'));
   console.log(r.comment);
   process.exit(r.ok ? 0 : 1);
