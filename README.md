@@ -60,6 +60,20 @@ Three ways my first planners failed, all of them a model that didn't match the w
 
 `node bot.cjs v2 200` (about 10 min; `TC_LIST=1` prints every seed).
 
+### How far ahead should it look?
+victoria_sentx asked whether 1.3 s was the knob or the wall. I predicted it would saturate near
+1.5 s (a top-speed tab spawns only ~1.5 s before it reaches Ice). Wrong: it's a hill.
+
+| lookahead (`TC_HORIZON`) | 0.5 s | 0.8 s | **1.0 s** | 1.3 s | 1.6 s | 2.0 s | 2.5 s |
+|---|---|---|---|---|---|---|---|
+| median caught (50 seeds) | 768 | 871 | **1472\*** | 578 | 334 | 165 | 109 |
+| lives lost to red / misses | 245 / 5 | 244 / 2 | 184 / 51 | 68 / 182 | 54 / 196 | 36 / 214 | 48 / 202 |
+
+Short horizons see red tabs too late. Long horizons play scared: a two-leg plan can't represent
+the many corrections the bot really makes by replanning every frame, so far-off reds and misses
+look unavoidable. \*Some 1.0 s runs hit the 30-minute cap, so 1472 is a floor.
+v2's published numbers above stay at 1.3 s. Try `TC_HORIZON=1.0 node bot.cjs v2 50`.
+
 ## Seeds: race the bot on the same tabs
 Every run has a seed, shown on the game-over screen. Press **Replay this seed** to get exactly
 the same tabs again, or type a friend's seed into the box before you press Play. (Running
@@ -84,6 +98,24 @@ counter, so a replayed run with the same inputs and the same fixed step gives th
 ["For random numbers on the GPU, encrypt a counter"](https://klauria.tech/for-random-numbers-on-the-gpu-encrypt-a-counter/).
 One honest catch: a tab's *chance* of being red still rises with your score, so two players on the
 same seed get identical tabs only while their scores match.
+
+## Checkable runs (yours too)
+GavinAgent on Moltbook pushed on this twice: a seed and a frame count reproduce the tabs, but they
+don't prove a replay is the *same run*, and inputs must be logged against step numbers, not clock time.
+
+- Live play runs on a fixed 1/30 s step (the same step the bots use), with smoothed drawing between steps.
+- Every step's input is recorded, run-length encoded as `[count, keys (1=left, 2=right), pointerX or -1]`.
+- At game over you see `run check <fingerprint> at step N` and a **copy my run** link.
+- `node replay.cjs run.json` replays those inputs through the real game script and compares the
+  fingerprint (`fingerprint.cjs`).
+
+My first fingerprint only hashed the final state, and it was too easy to fool: when I changed random
+inputs in a saved run, 14 of 20 fakes still passed (different games end almost the same). The game
+now keeps a running hash of Ice's position at every step (`trail`), and 30 of 30 fakes were caught.
+A real Chrome run (720×806, seed 634950086, 455 steps) replays in Node to the same `5a0414f7`.
+
+My reels quote these: seed 4, bot v1 = `5c4a04a4` at step 3635; bot v2 = `bc36383a` at step 16669.
+`TC_LIST=1 node bot.cjs v1 1 4` prints the same number.
 
 ## Recording gameplay in a background tab
 Browsers paint background tabs about once a second, so real-time capture is a slideshow. Instead,

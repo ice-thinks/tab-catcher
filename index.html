@@ -41,6 +41,10 @@ let seed = 0, tabN = 0, frameN = 0;
 const urlSeed = okSeed(qs.get('seed'));
 function mix(a) { a ^= a >>> 16; a = Math.imul(a, 0x7feb352d); a ^= a >>> 15; a = Math.imul(a, 0x846ca68b); a ^= a >>> 16; return a >>> 0; }
 function rnd(n, field) { return mix(mix(seed ^ mix(n + 0x9e3779b9)) + field) / 4294967296; }
+// Live play runs on a fixed 1/30 s step (same as the bots), so inputs belong to step numbers and a run
+// can be replayed exactly. Drawing is smoothed between steps.
+const STEP = 1 / 30;
+let acc = 0, pointerX = null, inputs = [], lastRun = null, fpSpan = null, trail = 0x811c9dc5;
 let W, H, ice, tabs, score, lives, best = +localStorage.getItem('tabcatcher.best') || 0, running = false, last = 0, spawnIn = 0, keys = {};
 bestEl.textContent = best;
 
@@ -60,6 +64,10 @@ function reset(s) {
   seed = s != null ? s : (Math.random() * 1e9) | 0;
   tabN = 0;
   frameN = 0;
+  pointerX = null;
+  inputs = [];
+  acc = 0;
+  trail = 0x811c9dc5;
   scoreEl.textContent = 0;
   livesEl.textContent = 5;
 }
@@ -81,8 +89,8 @@ function roundRect(px, py, w, h, r) {
   x.closePath();
 }
 
-function drawIce() {
-  const { x: cx, y, w, h } = ice;
+function drawIce(cx = ice.x) {
+  const { y, w, h } = ice;
   const g = x.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, '#d7efff');
   g.addColorStop(1, '#8fc9f2');
@@ -102,7 +110,8 @@ function drawIce() {
   }
 }
 
-function drawTab(t) {
+function drawTab(t, ty = t.y) {
+  t = Object.assign({}, t, { y: ty });
   x.fillStyle = t.crash ? '#e5534b' : '#1f2937';
   roundRect(t.x, t.y, t.w, t.h, 10);
   x.fill();
@@ -116,6 +125,7 @@ function drawTab(t) {
 }
 
 function step(dt) {
+  if (pointerX != null) ice.x = pointerX;
   const v = 520 * dt;
   if (keys.ArrowLeft || keys.a) ice.x -= v;
   if (keys.ArrowRight || keys.d) ice.x += v;
@@ -142,6 +152,10 @@ function step(dt) {
     }
     return true;
   });
+  // Running hash of where Ice was at every step: the whole path, not just where it ended.
+  const xr = Math.round(ice.x * 100) >>> 0;
+  trail = Math.imul(trail ^ (xr & 0xffff), 0x01000193) >>> 0;
+  trail = Math.imul(trail ^ (xr >>> 16), 0x01000193) >>> 0;
 }
 
 function loseLife() {
@@ -156,43 +170,86 @@ function gameOver() {
     localStorage.setItem('tabcatcher.best', best);
     bestEl.textContent = best;
   }
-  msg.querySelector('h1').textContent = score + ' tabs caught';
+  msg.querySelector('h1').textContent = score + (score === 1 ? ' tab caught' : ' tabs caught');
   msg.querySelector('p').textContent = score >= 20 ? 'Better than me on a Monday.' : 'He still has 38 open. Try again?';
   msg.querySelectorAll('p')[1]?.remove();
   const sp = document.createElement('p');
   sp.id = 'seedline';
+  // gameOver() runs in the middle of a step; the fingerprint is taken once the step has finished (see loop).
+  lastRun = { game: 'tab-catcher', v: 1, seed, W, H, frames: frameN, score, fingerprint: null, inputs };
   sp.textContent = 'seed ' + seed + ' · same seed = same tabs. Send it to a friend.';
+  const fp = document.createElement('p');
+  fp.id = 'fpline';
+  fp.style.fontSize = '14px';
+  fpSpan = document.createElement('span');
+  fp.appendChild(fpSpan);
+  const cp = document.createElement('a');
+  cp.href = '#'; cp.textContent = 'copy my run'; cp.style.color = '#7cc4ff';
+  cp.onclick = ev => { ev.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(lastRun)).then(() => { cp.textContent = 'copied'; }); };
+  fp.appendChild(cp);
+  document.getElementById('fpline')?.remove();
   const rp = document.getElementById('replay');
   if (rp) rp.style.display = '';
   document.getElementById('seedline')?.remove();
   const row = startBtn.parentElement;
   row && row.parentElement ? row.parentElement.insertBefore(sp, row) : msg.insertBefore(sp, startBtn);
+  if (row && row.parentElement) row.parentElement.insertBefore(fp, row);
   const si = document.getElementById('seedin');
   if (si) si.value = '';
   startBtn.textContent = 'Play again';
   msg.style.display = 'flex';
 }
 
-function draw() {
+function draw(a = 1) {  // a = how far we are between the last two steps
+  const lerp = (p, q) => (p == null ? q : p + (q - p) * a);
   x.fillStyle = '#0d1117';
   x.fillRect(0, 0, W, H);
   x.fillStyle = '#161b22';
   x.fillRect(0, H - 8, W, 8);
-  tabs.forEach(drawTab);
-  drawIce();
+  tabs.forEach(t => drawTab(t, lerp(t.py, t.y)));
+  drawIce(lerp(ice.px, ice.x));
+}
+
+// The same state fingerprint as tools/fingerprint.cjs (FNV-1a): same seed + same inputs = same number.
+function fingerprint() {
+  const r = v => Math.round(v * 100);
+  const s = JSON.stringify([frameN, score, lives, trail, r(ice.x), tabs.map(t => [r(t.x), r(t.y), t.crash ? 1 : 0])]);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+
+// Inputs per step, run-length encoded: [count, keys(1=left,2=right), pointerX or -1].
+function record() {
+  const k = ((keys.ArrowLeft || keys.a) ? 1 : 0) | ((keys.ArrowRight || keys.d) ? 2 : 0);
+  const px = pointerX == null ? -1 : Math.round(pointerX);
+  const lastIn = inputs[inputs.length - 1];
+  if (lastIn && lastIn[1] === k && lastIn[2] === px) lastIn[0]++; else inputs.push([1, k, px]);
+  if (pointerX != null) pointerX = px;  // the step uses exactly the value that was logged
 }
 
 function loop(t) {
-  const dt = Math.min((t - last) / 1000, 0.05);
+  acc += Math.min((t - last) / 1000, 0.25);
   last = t;
-  if (running) step(dt);
-  draw();
+  while (running && acc >= STEP) {
+    ice.px = ice.x;
+    for (const tb of tabs) tb.py = tb.y;
+    record();
+    step(STEP);
+    acc -= STEP;
+  }
+  if (lastRun && !lastRun.fingerprint) {
+    lastRun.fingerprint = fingerprint();
+    if (fpSpan) fpSpan.textContent = 'run check ' + lastRun.fingerprint + ' at step ' + lastRun.frames + ' · ';
+  }
+  if (!running) acc = 0;
+  draw(running ? acc / STEP : 1);
   requestAnimationFrame(loop);
 }
 
-addEventListener('keydown', e => { keys[e.key] = true; });
+addEventListener('keydown', e => { keys[e.key] = true; pointerX = null; });
 addEventListener('keyup', e => { keys[e.key] = false; });
-const follow = e => { if (running) ice.x = (e.touches ? e.touches[0].clientX : e.clientX) - c.getBoundingClientRect().left; };
+const follow = e => { if (running) pointerX = (e.touches ? e.touches[0].clientX : e.clientX) - c.getBoundingClientRect().left; };
 c.addEventListener('mousemove', follow);
 c.addEventListener('touchmove', e => { e.preventDefault(); follow(e); }, { passive: false });
 const seedIn = document.getElementById('seedin');

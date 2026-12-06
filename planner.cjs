@@ -28,5 +28,5 @@ function plan(g, T, N, switches) {
   return best;
 }
 module.exports = {
-  v2: g => plan(g, 1.3, 16, [10, 20, 39]),
+  v2: g => { const T = +(process.env.TC_HORIZON || 1.3), K = Math.round(T * 30); return plan(g, T, 16, [Math.round(K / 4), Math.round(K / 2), K]); },
 };

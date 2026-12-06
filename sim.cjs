@@ -9,7 +9,7 @@ const results = [];
 for (let seed = 1; seed <= runs; seed++) {
   const el = () => ({ textContent: '', style: {}, addEventListener(){}, querySelector(){ return el(); }, querySelectorAll(){ return []; },
     getContext(){ return new Proxy({}, { get: (t,k) => k === 'createLinearGradient' ? () => ({ addColorStop(){} }) : () => {} , set: () => true }); },
-    getBoundingClientRect(){ return { left: 0 }; }, insertBefore(){}, remove(){} });
+    getBoundingClientRect(){ return { left: 0 }; }, insertBefore(){}, appendChild(){}, remove(){} });
   const els = {}; const doc = { getElementById: id => els[id] || (els[id] = el()), createElement: () => el() };
   const ctx = { document: doc, localStorage: { getItem(){ return 0; }, setItem(){} }, innerWidth: 480, innerHeight: 760,
     addEventListener(){}, requestAnimationFrame(){}, Math: Object.create(Math), location: { search: '?seed=' + seed }, URLSearchParams };

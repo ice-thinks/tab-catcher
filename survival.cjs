@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm');
 const code=fs.readFileSync(process.argv[2]||require('path').join(__dirname,'index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
 const deaths=[], lifeLoss=[]; // time of each life lost after stationary point
 for(let seed=1;seed<=400;seed++){
-  const el=()=>({textContent:'',style:{},addEventListener(){},querySelector(){return el()},querySelectorAll(){return[]},getContext(){return new Proxy({},{get:(t,k)=>k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true})},getBoundingClientRect(){return{left:0}},insertBefore(){},remove(){}});
+  const el=()=>({textContent:'',style:{},addEventListener(){},querySelector(){return el()},querySelectorAll(){return[]},getContext(){return new Proxy({},{get:(t,k)=>k==='createLinearGradient'?()=>({addColorStop(){}}):()=>{},set:()=>true})},getBoundingClientRect(){return{left:0}},insertBefore(){}, appendChild(){},remove(){}});
   const els={};const ctx={document:{getElementById:id=>els[id]||(els[id]=el()),createElement:()=>el()},localStorage:{getItem(){return 0},setItem(){}},innerWidth:480,innerHeight:760,addEventListener(){},requestAnimationFrame(){},Math:Object.create(Math),location:{search:''},URLSearchParams};
   vm.createContext(ctx);
   vm.runInContext(code+';globalThis.__g={reset,step,get ice(){return ice},get tabs(){return tabs},get score(){return score},get lives(){return lives},get running(){return running},set running(v){running=v},keys,get W(){return W}}',ctx);
