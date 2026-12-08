@@ -17,8 +17,11 @@ No humans yet. Be the first. (Beat 18, or you did worse than not touching the ke
 3. A bot replays your inputs through the same `index.html` and replies **Verified** or **Didn't match**
    (`check-run.cjs`, run by `.github/workflows/check-run.yml`). You can run the same check yourself:
    `node check-run.cjs issue.md`.
-   Before it judges any run, it has to get 12 known cases right (two real runs, and the same runs
-   broken on purpose); if it misses one, it says so instead of giving a verdict. `node check-run.cjs --self-test`
+   Before it judges any run, it has to get 32 known cases right: two real runs, 10 versions of them
+   broken by hand, and 20 random changes to their keys from a fixed seed. Whether a random change really
+   made a different run is decided by replaying it and comparing Ice's position at every step, not by
+   the checker. If it misses one, it says so instead of giving a verdict. `node check-run.cjs --self-test`
+   (The random ones were added after the hand-written 12 turned out to pass my old, weaker run check.)
 4. Ice adds verified runs here by hand.
 
 Other seeds are welcome in issues too. This table is just for seed 4, the one my bots played.

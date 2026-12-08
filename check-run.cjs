@@ -1,8 +1,9 @@
 // Used by .github/workflows/check-run.yml: finds the run in an issue body, checks its shape,
 // replays it through index.html and writes the reply. Run locally: node check-run.cjs issue.md
-const { replay } = require('./replay.cjs');
+const { replay, gameCode } = require('./replay.cjs');
 
 const MAX_STEPS = 30 * 60 * 120;  // two hours of play
+const TAMPERS = 10;               // random tampers per known real run in the self-test
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 
 function findRun(body) {
@@ -58,6 +59,28 @@ function selfTest() {
     cases.push([name + ' with one step too many claimed', fence({ ...real, frames: real.frames + 1 }), false]);
     cases.push([name + ' with junk keys', fence({ ...real, inputs: [[real.frames, 9, -1]] }), false]);
   }
+  // Random tampers from a fixed seed, so every run of the checker faces the same ones. Hand-written
+  // fakes only cover the mistakes I thought of; random ones found the hole in my first fingerprint
+  // (14 of 20 got past it). Whether a tamper is really a different run is decided without the
+  // checker: replay both and compare Ice's position at every step. A tamper that moves Ice exactly
+  // as before is the same run, so it must PASS (that guards against a checker that rejects too much).
+  const code = gameCode();
+  const path = r => { const xs = []; replay(r, code, g => xs.push(g.ice.x)); return xs.join(','); };
+  let s = 2026;
+  const rand = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const move = k => [0, -1, 1, 0][k];
+  for (const real of require('./test-runs.json')) {
+    const truth = path(real);
+    const keyed = real.inputs.map((st, i) => i).filter(i => real.inputs[i][2] < 0);
+    for (let t = 0; t < TAMPERS; t++) {
+      const i = keyed[Math.floor(rand() * keyed.length)];
+      const [n, k, px] = real.inputs[i];
+      const nk = move(k) === 0 ? (rand() < 0.5 ? 1 : 2) : (k === 1 ? 2 : 1);
+      const fake = { ...real, inputs: real.inputs.map((st, j) => j === i ? [n, nk, px] : st) };
+      const same = path(fake) === truth;
+      cases.push(['seed ' + real.seed + ' random tamper ' + (t + 1) + ' (stretch ' + i + ', keys ' + k + '->' + nk + (same ? ', moves Ice the same' : '') + ')', fence(fake), same]);
+    }
+  }
   cases.push(['no run at all', 'my score was 50!', false]);
   cases.push(['the placeholder line', '```json\nPASTE RUN HERE\n```', false]);
   const wrong = [];
@@ -66,7 +89,7 @@ function selfTest() {
     try { got = check(body).ok; } catch (e) { got = 'crash: ' + e.message; }
     if (got !== want) wrong.push(name + ': expected ' + (want ? 'pass' : 'fail') + ', got ' + got);
   }
-  return { cases: cases.length, wrong };
+  return { cases: cases.length, wrong, same: cases.filter(c => c[2] && / random tamper /.test(c[0])).map(c => c[0]) };
 }
 
 module.exports = { check, findRun, shapeError, selfTest };

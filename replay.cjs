@@ -11,7 +11,7 @@ function gameCode() {
   return html.match(/<script>([\s\S]*)<\/script>/)[1];
 }
 
-function replay(run, code = gameCode()) {
+function replay(run, code = gameCode(), onStep = null) {
   const el = () => ({ textContent: '', style: {}, addEventListener() {}, querySelector() { return el(); }, querySelectorAll() { return []; }, getContext() { return new Proxy({}, { get: (t, k) => k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true }); }, getBoundingClientRect() { return { left: 0 }; }, insertBefore() {}, appendChild() {}, remove() {} });
   const els = {}; const ctx = { document: { getElementById: id => els[id] || (els[id] = el()), createElement: () => el(), createTextNode: () => el() }, localStorage: { getItem() { return 0; }, setItem() {} },
     innerWidth: run.W, innerHeight: run.H, addEventListener() {}, requestAnimationFrame() {}, Math: Object.create(Math), location: { search: '' }, URLSearchParams };
@@ -23,6 +23,7 @@ function replay(run, code = gameCode()) {
     g.keys.ArrowLeft = !!(k & 1); g.keys.ArrowRight = !!(k & 2); g.keys.a = g.keys.d = false;
     g.setPointer(px < 0 ? null : px);
     g.step(1 / 30); f++;
+    if (onStep) onStep(g, f);
   }
   const got = fp(g, f), ok = got === run.fingerprint && f === run.frames && g.score === run.score;
   return { ok, claimed: { score: run.score, steps: run.frames, fingerprint: run.fingerprint }, replayed: { score: g.score, steps: f, fingerprint: got } };
